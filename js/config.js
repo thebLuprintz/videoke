@@ -1,7 +1,8 @@
 /*
- * Videoke Party - settings. Edit these values, then reload the page.
+ * TaraKanta - settings. Edit these values, then reload the page.
  */
 const CONFIG = Object.freeze({
+  APP_NAME: "TaraKanta",       // shown in the header of every screen
   MAX_QUEUE: 8,               // songs allowed in the queue at once
   PEER_PREFIX: "vkp-",        // namespace for room ids on the public PeerJS server
   CODE_ALPHABET: "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", // room code characters (no look-alikes)
