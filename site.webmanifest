@@ -1,0 +1,9 @@
+{
+  "name": "Videoke Party",
+  "short_name": "Videoke",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#e4e9da",
+  "theme_color": "#4a5d3e",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
