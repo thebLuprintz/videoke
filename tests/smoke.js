@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
 (async () => {
   run(`window.QRCode=function(el,o){el.setAttribute("data-qr",o.text)};window.__peers=[];
-   window.Peer=function(id){this.id=id;this.h={};window.__peers.push(this)};Peer.prototype.on=function(e,f){this.h[e]=f;return this};Peer.prototype.destroy=function(){this.destroyed=true};Peer.prototype.connect=function(){return{open:true,on(){},send(m){window.__sent=m}}};
+   window.Peer=function(id){this.id=id;this.h={};window.__peers.push(this)};Peer.prototype.on=function(e,f){this.h[e]=f;return this};Peer.prototype.destroy=function(){this.destroyed=true};Peer.prototype.connect=function(){const c={open:true,h:{},on(e,f){this.h[e]=f},send(m){(window.__out=window.__out||[]).push(m)}};window.__conn=c;return c};
    window.YT={Player:function(el,o){this.destroy=()=>{};this.loadVideoById=v=>{window.__loaded=v};this.stopVideo=()=>{};this.pauseVideo=()=>{};this.playVideo=()=>{};setTimeout(()=>o.events&&o.events.onReady&&o.events.onReady(),0)}};`);
   run(fs.readFileSync(root + "js/config.js", "utf8")); run(fs.readFileSync(root + "js/app.js", "utf8"));
   await wait(20);
@@ -44,6 +44,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); 
   ok(/Q Song/.test(d.querySelector("#np").textContent), "guest sees now playing");
   ok(/Book Song/.test(d.querySelector("#blist").textContent), "guest sees songbook");
   ok(!/Search/.test(d.querySelector("#tabs").textContent), "search tab hidden without key");
+  // songbook protocol: host sends chunks, guest assembles them
+  w.__conn.h.open(); ok(w.__out && w.__out.some(m => m.t === "hi"), "guest greets host on open");
+  const mk = n => Array.from({ length: n }, (_, i) => ({ vid: "v" + String(i).padStart(10, "0"), title: "Tune " + i, ch: "" }));
+  w.__conn.h.data({ t: "s", q: [], s: false });
+  ok(/Loading/.test(d.querySelector("#blist").textContent) || /Book Song/.test(d.querySelector("#blist").textContent), "guest shows loading or songbook before chunks");
+  run(`book=[];bookLoaded=false;render();`); ok(/Loading the songbook/.test(d.querySelector("#blist").textContent), "guest shows loading state");
+  w.__conn.h.data({ t: "b", o: 0, n: 30, b: mk(30).slice(0, 25) }); w.__conn.h.data({ t: "b", o: 25, n: 30, b: mk(30).slice(25) }); await wait(10);
+  run(`window.__b=book.length`); ok(w.__b === 30, "guest assembled 30-song songbook from 2 chunks (got " + w.__b + ")");
+  ok(/Tune 3/.test(d.querySelector("#blist").textContent), "guest sees songbook entries");
+  w.__conn.h.data({ t: "b", o: 0, n: 0, b: [] }); await wait(10); ok(/hasn’t added/.test(d.querySelector("#blist").textContent), "empty songbook message once loaded");
+  w.location.hash = "#host-ZZZZZ"; await wait(60);
+  run(`book=${JSON.stringify(mk(60))};const sent=[];const fake={open:true,send:m=>sent.push(m)};sendBook(fake);window.__chunks=sent.length;window.__first=sent[0].t+sent[0].o+sent[0].n;`);
+  ok(w.__chunks === 3 && w.__first === "b060", "host sends 60 songs as 3 chunks (got " + w.__chunks + ")");
   w.location.hash = ""; await wait(40); ok(!!d.querySelector("#mk"), "quit/back returns to landing");
   console.log(errors.length ? errors.join("\n") : "no runtime errors"); console.log(fails ? fails + " FAILED" : "ALL PASSED");
 })();

@@ -3,6 +3,7 @@
  */
 const CONFIG = Object.freeze({
   APP_NAME: "TaraKanta",       // shown in the header of every screen
+  APP_NAME_ACCENT: "Kanta",    // part of the name shown in italic sage (must appear in APP_NAME)
   MAX_QUEUE: 8,               // songs allowed in the queue at once
   PEER_PREFIX: "vkp-",        // namespace for room ids on the public PeerJS server
   CODE_ALPHABET: "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", // room code characters (no look-alikes)

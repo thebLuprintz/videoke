@@ -25,6 +25,9 @@ const vidId = u => { u = (u || "").trim(); const m = u.match(/(?:youtu\.be\/|[?&
 const ic = { skip: '<path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M6 4l14 8-14 8z"/>', tv: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', quit: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>' };
 const ico = p => '<svg class="ico" viewBox="0 0 24 24">' + p + "</svg>";
 const I = { mic: ico('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>'), search: ico('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'), sl: ico('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'), x: ico('<path d="M6 6l12 12M18 6L6 18"/>'), note: ico('<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="16" r="2.5"/>'), plus: ico('<path d="M12 5v14M5 12h14"/>') };
+/* Brand mark (same artwork as assets/icon.svg) and wordmark with an accented second half. */
+const LOGO = '<svg aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient id="tkg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse"><stop stop-color="#7f9a6b"/><stop offset="1" stop-color="#3f5034"/></linearGradient></defs><rect width="64" height="64" rx="18" fill="url(#tkg)"/><rect x="24" y="10" width="16" height="26" rx="8" fill="#fbfaf6"/><path d="M28 18h8M28 23h8M28 28h8" stroke="#4a5d3e" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/><path d="M16 30c0 9 7 16 16 16s16-7 16-16" fill="none" stroke="#fbfaf6" stroke-width="3.5" stroke-linecap="round"/><path d="M32 46v8M24 54h16" stroke="#fbfaf6" stroke-width="3.5" stroke-linecap="round"/></svg>';
+const brandName = () => esc(CONFIG.APP_NAME).replace(CONFIG.APP_NAME_ACCENT, "<em>" + CONFIG.APP_NAME_ACCENT + "</em>");
 const svg = n => '<svg viewBox="0 0 24 24">' + ic[n] + "</svg>";
 let uid = store("vk-uid") || rid(); store("vk-uid", uid);
 let nick = store("vk-nick") || "", peer = null, conn = null, conns = [], code = "", isHost = false, items = [], status = "", built = "";
@@ -34,7 +37,7 @@ let yt = null, ytReady = false, curVid = "", paused = false;
 function route() {
   try { if (peer) peer.destroy(); } catch (e) {}
   try { if (yt && yt.destroy) yt.destroy(); } catch (e) {}
-  book = []; peer = conn = yt = null; conns = []; items = []; built = ""; status = ""; ytReady = false; curVid = ""; paused = false; $("#modal").style.display = "none";
+  book = []; bookBuf = []; bookLoaded = false; peer = conn = yt = null; conns = []; items = []; built = ""; status = ""; ytReady = false; curVid = ""; paused = false; $("#modal").style.display = "none";
   const h = location.hash, mh = h.match(/^#host-([A-Z0-9]{5})$/), mg = h.match(/^#r-([A-Z0-9]{5})$/);
   if (mh) { code = mh[1]; isHost = true; try { book = JSON.parse(store("vk-book") || "[]"); } catch (e) { book = []; } try { items = JSON.parse(store("vk-q-" + code) || "[]"); } catch (e) { items = []; } openHost(); render(); }
   else if (mg) { code = mg[1]; isHost = false; openGuest(); render(); }
@@ -43,7 +46,7 @@ function route() {
 
 function landing() {
   code = "";
-  $("#app").innerHTML = '<div class="lx"><header class="bar"><div class="brand"><span class="mark">' + I.mic + '</span>' + CONFIG.APP_NAME + '</div></header><main class="lhero"><div><span class="eyebrow">Shared karaoke queue</span><h1>Everyone sings.<br><em>One queue.</em></h1><p class="sub">Start a room, put the QR code on the TV, and let every guest pick songs from their own phone. No app, no sign-up.</p><div class="cta"><button class="btn" id="mk" style="padding:16px 30px">' + I.mic + 'Start a Room</button><div class="jbox"><input id="jc" maxlength="5" placeholder="CODE" autocomplete="off"><button class="btn sec" id="jb">Join Room</button></div></div><div class="err" id="je" style="margin-top:10px"></div></div><div class="lart" aria-hidden="true"><div class="tk"><span class="n">01</span><div><i></i><i></i></div></div><div class="tk"><span class="n">02</span><div><i></i><i></i></div></div><div class="tk"><span class="n">03</span><div><i></i><i></i></div></div></div></main><section class="lsteps"><div><em>01</em><b>Open</b><span>The host opens this page on a laptop or smart TV and starts a room.</span></div><div><em>02</em><b>Scan</b><span>Guests scan the QR code, add a nickname and pick a song from the songbook.</span></div><div><em>03</em><b>Sing</b><span>Songs play in order and move on by themselves. Up to 8 in the queue.</span></div></section></div>';
+  $("#app").innerHTML = '<div class="lx"><header class="bar"><div class="brand"><span class="mark">' + LOGO + '</span>' + brandName() + '</div></header><main class="lhero"><div><span class="eyebrow">Shared karaoke queue</span><h1>Everyone sings.<br><em>One queue.</em></h1><p class="sub">Start a room, put the QR code on the TV, and let every guest pick songs from their own phone. No app, no sign-up.</p><div class="cta"><button class="btn" id="mk" style="padding:16px 30px">' + I.mic + 'Start a Room</button><div class="jbox"><input id="jc" maxlength="5" placeholder="CODE" autocomplete="off"><button class="btn sec" id="jb">Join Room</button></div></div><div class="err" id="je" style="margin-top:10px"></div></div><div class="lart" aria-hidden="true"><div class="tk"><span class="n">01</span><div><i></i><i></i></div></div><div class="tk"><span class="n">02</span><div><i></i><i></i></div></div><div class="tk"><span class="n">03</span><div><i></i><i></i></div></div></div></main><section class="lsteps"><div><em>01</em><b>Open</b><span>The host opens this page on a laptop or smart TV and starts a room.</span></div><div><em>02</em><b>Scan</b><span>Guests scan the QR code, add a nickname and pick a song from the songbook.</span></div><div><em>03</em><b>Sing</b><span>Songs play in order and move on by themselves. Up to 8 in the queue.</span></div></section></div>';
   $("#mk").onclick = () => { location.hash = "host-" + Array.from({ length: 5 }, () => CH[Math.floor(Math.random() * 32)]).join(""); };
   const join = () => { const v = $("#jc").value.trim().toUpperCase(); if (!/^[A-Z0-9]{5}$/.test(v)) { $("#je").textContent = "Enter the 5-character room code."; return; } location.hash = "r-" + v; };
   $("#jb").onclick = join; $("#jc").onkeydown = e => { if (e.key === "Enter") join(); };
@@ -53,7 +56,8 @@ function landing() {
 function openHost() {
   peer = new Peer(PREFIX + code);
   peer.on("open", () => { status = "live"; render(); });
-  peer.on("connection", c => { conns.push(c); c.on("open", () => c.send({ t: "s", q: items, b: book, s: !!store("vk-key") })); c.on("data", m => handle(m, c)); c.on("close", () => { conns = conns.filter(x => x !== c); }); });
+  peer.on("connection", c => { conns.push(c); let greeted = false; const hello = () => { if (greeted) return; greeted = true; c.send(stateMsg()); sendBook(c); };
+    c.on("open", hello); if (c.open) hello(); c.on("data", m => handle(m, c)); c.on("close", () => { conns = conns.filter(x => x !== c); }); });
   peer.on("error", e => { status = e.type === "unavailable-id" ? "retry" : "err"; render(); if (e.type === "unavailable-id") setTimeout(() => { try { peer.destroy(); } catch (x) {} openHost(); }, 3000); });
 }
 function openGuest() { peer = new Peer(); peer.on("open", connect); peer.on("error", e => { status = e.type === "peer-unavailable" ? "nohost" : "err"; render(); if (e.type === "peer-unavailable") setTimeout(connect, 3000); }); }
@@ -61,17 +65,29 @@ function connect() {
   if (!peer || peer.destroyed) return;
   status = "connecting"; render();
   conn = peer.connect(PREFIX + code, { reliable: true });
-  conn.on("open", () => { status = "live"; render(); });
-  conn.on("data", m => { if (m.t === "s") { items = m.q; book = m.b || []; searchOn = !!m.s; render(); } else if (m.t === "e") flash(m.m); else if (m.t === "r") showResults(m); });
+  conn.on("open", () => { status = "live"; render(); conn.send({ t: "hi", uid }); });
+  conn.on("data", m => { if (m.t === "s") { items = m.q; searchOn = !!m.s; render(); } else if (m.t === "b") { if (m.o === 0) bookBuf = []; bookBuf = bookBuf.concat(m.b); if (bookBuf.length >= m.n) { book = bookBuf; bookLoaded = true; render(); } } else if (m.t === "e") flash(m.m); else if (m.t === "r") showResults(m); });
   conn.on("close", () => { status = "lost"; render(); setTimeout(connect, 3000); });
 }
 
 /* ======== STATE AND ACTIONS  -  every change goes through handle() on the host, then commit() broadcasts it ======== */
 function flash(t, ok) { const m = $("#msg"); if (m) { m.textContent = t; m.style.color = ok ? "var(--acc)" : ""; } }
-function commit() { store("vk-q-" + code, JSON.stringify(items)); conns.forEach(c => { if (c.open) c.send({ t: "s", q: items, b: book, s: !!store("vk-key") }); }); render(); }
+/* The songbook can be large, so it travels in small chunks (25 songs per message) instead of inside the state message. */
+const stateMsg = () => ({ t: "s", q: items, s: !!store("vk-key") });
+function sendBook(c) {
+  const n = book.length;
+  if (!n) { c.send({ t: "b", o: 0, n: 0, b: [] }); return; }
+  for (let o = 0; o < n; o += 25) c.send({ t: "b", o, n, b: book.slice(o, o + 25) });
+}
+function commit(withBook) {
+  store("vk-q-" + code, JSON.stringify(items));
+  conns.forEach(c => { if (c.open) { c.send(stateMsg()); if (withBook) sendBook(c); } });
+  render();
+}
 async function resolveTitle(it) { it.title = await fetchTitle(it.vid); commit(); }
 function handle(m, c) {
   const err = t => { if (c) c.send({ t: "e", m: t }); else flash(t); };
+  if (m.t === "hi") { if (c) { c.send(stateMsg()); sendBook(c); } return; }
   if (m.t === "q") { ytSearch(String(m.q).slice(0, 80), String(m.uid)).then(res => c.send({ t: "r", res }), e => c.send({ t: "r", res: [], e: e.message })); return; }
   if (m.t === "add") {
     const v = String(m.vid || "");
@@ -130,10 +146,10 @@ async function ytSearch(q, who) {
 }
 /* ======== SONGBOOK, SEARCH AND REQUEST FORM ======== */
 const formHtml = () => '<div class="tabs" id="tabs"></div><div id="pnl"></div><div class="err" id="msg" role="status"></div>';
-let lastRes = [], tab = "book", tabSet = false, book = [], searchOn = false;
+let lastRes = [], tab = "book", tabSet = false, book = [], searchOn = false, bookBuf = [], bookLoaded = false;
 const hasSearch = () => isHost ? !!store("vk-key") : searchOn;
 const fetchTitle = async vid => { const u = "https://www.youtube.com/watch?v=" + vid; for (const base of ["https://www.youtube.com/oembed?format=json&url=", "https://noembed.com/embed?url="]) { try { const j = await (await fetch(base + encodeURIComponent(u))).json(); if (j.title) return j.title; } catch (e) {} } return "YouTube song"; };
-function saveBook() { store("vk-book", JSON.stringify(book)); commit(); }
+function saveBook() { store("vk-book", JSON.stringify(book)); commit(true); }
 function addBook(e) {
   if (!e.vid || book.some(b => b.vid === e.vid)) return false;
   book.push({ vid: e.vid, title: e.title || "", ch: e.ch || "" }); saveBook();
@@ -161,7 +177,7 @@ function renderBook() {
   const box = $("#blist"); if (!box) return;
   const f = ($("#bf") ? $("#bf").value : "").toLowerCase().split(/\s+/).filter(Boolean), full = items.length >= MAX;
   const all = book.filter(b => f.every(w => (b.title + " " + b.ch).toLowerCase().includes(w))), list = all.slice(0, 60);
-  box.innerHTML = list.length ? list.map(b => { const inq = items.some(s => s.vid === b.vid); return '<div class="hit"><img class="thumb" alt="" src="https://i.ytimg.com/vi/' + esc(b.vid) + '/mqdefault.jpg"><div class="t"><b>' + esc(b.title || "Loading title…") + "</b><small>" + esc(b.ch) + '</small></div><button class="btn sm" data-q="' + esc(b.vid) + '"' + (inq || full ? " disabled" : "") + ">" + (inq ? "In queue" : "Add") + "</button>" + (isHost ? '<button class="x" data-del="' + esc(b.vid) + '" title="Remove from songbook" aria-label="Remove from songbook">' + I.x + "</button>" : "") + "</div>"; }).join("") + (all.length > 60 ? '<p class="mut">Showing 60 of ' + all.length + ". Type to filter.</p>" : "") + (isHost ? '<button class="x" id="clr" style="justify-self:start">Clear songbook</button>' : "") : '<p class="mut">' + (book.length ? "No matches." : isHost ? "Your songbook is empty. Import a playlist under Paste link." : "The host hasn’t added songs yet." + (hasSearch() ? " Try Search." : "")) + "</p>";
+  box.innerHTML = list.length ? list.map(b => { const inq = items.some(s => s.vid === b.vid); return '<div class="hit"><img class="thumb" alt="" src="https://i.ytimg.com/vi/' + esc(b.vid) + '/mqdefault.jpg"><div class="t"><b>' + esc(b.title || "Loading title…") + "</b><small>" + esc(b.ch) + '</small></div><button class="btn sm" data-q="' + esc(b.vid) + '"' + (inq || full ? " disabled" : "") + ">" + (inq ? "In queue" : "Add") + "</button>" + (isHost ? '<button class="x" data-del="' + esc(b.vid) + '" title="Remove from songbook" aria-label="Remove from songbook">' + I.x + "</button>" : "") + "</div>"; }).join("") + (all.length > 60 ? '<p class="mut">Showing 60 of ' + all.length + ". Type to filter.</p>" : "") + (isHost ? '<button class="x" id="clr" style="justify-self:start">Clear songbook</button>' : "") : '<p class="mut">' + (book.length ? "No matches." : isHost ? "Your songbook is empty. Import a playlist under Paste link." : (bookLoaded ? "The host hasn’t added songs yet." + (hasSearch() ? " Try Search." : "") : "Loading the songbook…")) + "</p>";
   box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { const e = book.find(x => x.vid === b.dataset.q); if (e) { act({ t: "add", title: e.title, vid: e.vid, by: nick || "Host" }); b.disabled = true; b.textContent = "Added"; } });
   const cl = $("#clr"); if (cl) cl.onclick = () => { if (confirm("Remove all songs from the songbook?")) { book = []; saveBook(); } };
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { book = book.filter(x => x.vid !== b.dataset.del); saveBook(); });
@@ -215,7 +231,7 @@ function showResults(m) {
 
 /* ======== VIEWS  -  built once per room, then update() patches only what changed ======== */
 function buildHost() {
-  $("#app").innerHTML = '<div class="hx"><header class="bar"><div class="brand"><span class="mark">' + I.mic + '</span>' + CONFIG.APP_NAME + '</div><div class="bar-r"><span class="pill"><span class="dot" id="dot"></span><span id="st"></span></span><button class="btn sec sm" id="addb">' + I.plus + 'Add song</button><button class="btn sec sm ib" id="gear" title="Share and settings" aria-label="Share and settings">' + I.sl + '</button></div></header><main class="stage"><div id="stagebox"><div id="ytp"></div><div class="idle" id="idle"><div><b>Ready for the next singer</b><span>Songs will play here.</span></div></div></div></main><section class="deck"><div><div class="lbl">Now singing</div><div id="np"></div><div class="dock"><button id="skip">' + svg("skip") + 'SKIP</button><button id="pz" class="on"></button><button id="tvm">' + svg("tv") + 'TV MODE</button><button id="quit" class="quit">' + svg("quit") + 'QUIT</button></div></div><div class="join"><div id="qr" title="Enlarge"></div><div><div class="lbl" style="margin:0 0 6px">Scan to join</div><div class="code">' + esc(code) + '</div></div></div></section><section class="rail"><div class="lbl" id="qh"></div><div id="qbox"></div></section></div>';
+  $("#app").innerHTML = '<div class="hx"><header class="bar"><div class="brand"><span class="mark">' + LOGO + '</span>' + brandName() + '</div><div class="bar-r"><span class="pill"><span class="dot" id="dot"></span><span id="st"></span></span><button class="btn sec sm" id="addb">' + I.plus + 'Add song</button><button class="btn sec sm ib" id="gear" title="Share and settings" aria-label="Share and settings">' + I.sl + '</button></div></header><main class="stage"><div id="stagebox"><div id="ytp"></div><div class="idle" id="idle"><div><b>Ready for the next singer</b><span>Songs will play here.</span></div></div></div></main><section class="deck"><div><div class="lbl">Now singing</div><div id="np"></div><div class="dock"><button id="skip">' + svg("skip") + 'SKIP</button><button id="pz" class="on"></button><button id="tvm">' + svg("tv") + 'TV MODE</button><button id="quit" class="quit">' + svg("quit") + 'QUIT</button></div></div><div class="join"><div id="qr" title="Enlarge"></div><div><div class="lbl" style="margin:0 0 6px">Scan to join</div><div class="code">' + esc(code) + '</div></div></div></section><section class="rail"><div class="lbl" id="qh"></div><div id="qbox"></div></section></div>';
   const link = location.href.split("#")[0] + "#r-" + code;
   try { new QRCode($("#qr"), { text: link, width: 92, height: 92 }); } catch (e) {}
   const share = () => { modal('<div class="lbl">Share this room</div><div style="text-align:center"><div class="big" id="bigqr"></div><div class="code" style="font-size:2.2rem">' + esc(code) + '</div><p class="mut">Guests scan the QR code or open the link and enter the code.</p></div><input id="lk" readonly value="' + esc(link) + '"><button class="btn full" id="cp">Copy link</button><div class="lbl" style="margin:24px 0 12px">Song search key (optional)</div><input id="kIn" type="password" autocomplete="off" placeholder="YouTube Data API key" value="' + esc(store("vk-key") || "") + '"><button class="btn sec full" id="kb">Save key</button><p class="mut" style="margin:10px 0 0">Optional. Turns on the Search tab for guests. Without it, guests pick from the songbook. It stays on this device.</p><p class="mut" style="margin:6px 0 0">Searches used today: ' + usage().n + ' of ' + TOTAL + ' (each guest gets ' + CAP + ').</p>'); try { new QRCode($("#bigqr"), { text: link, width: 240, height: 240 }); } catch (e) {} $("#kb").onclick = () => { store("vk-key", $("#kIn").value.trim()); $("#kb").textContent = "Saved"; commit(); }; $("#cp").onclick = () => { $("#lk").select(); try { navigator.clipboard.writeText(link); } catch (e) { document.execCommand("copy"); } $("#cp").textContent = "Copied!"; }; };
@@ -244,7 +260,7 @@ function sync() {
 function pzUi() { const b = $("#pz"); if (b) b.innerHTML = svg(paused ? "play" : "pause") + (paused ? "PLAY" : "PAUSE"); }
 
 function buildGuest() {
-  $("#app").innerHTML = '<div class="gx"><header class="gbar"><span class="brand"><span class="mark">' + I.mic + '</span>' + CONFIG.APP_NAME + '</span><span class="pill"><span class="dot" id="dot"></span><b>' + esc(code) + '</b></span></header><div class="gnow"><div class="lbl">Now singing</div><div id="np"></div></div><div class="gbody"><div class="card">' + formHtml(false) + '</div><div class="card"><div class="lbl" id="qh"></div><div id="qbox"></div></div></div></div>';
+  $("#app").innerHTML = '<div class="gx"><header class="gbar"><span class="brand"><span class="mark">' + LOGO + '</span>' + brandName() + '</span><span class="pill"><span class="dot" id="dot"></span><b>' + esc(code) + '</b></span></header><div class="gnow"><div class="lbl">Now singing</div><div id="np"></div></div><div class="gbody"><div class="card">' + formHtml(false) + '</div><div class="card"><div class="lbl" id="qh"></div><div id="qbox"></div></div></div></div>';
   wireForm(false);
 }
 
